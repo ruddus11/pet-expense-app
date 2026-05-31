@@ -1,31 +1,15 @@
 import { useState, useEffect } from 'react'
 import { usePetStore } from './store/usePetStore'
+import type { BackupData } from './store/usePetStore'
+import type { Expense, Pet } from './types'
 import { BottomNav } from './components/ui'
+import { PetEditSheet } from './components/Pets'
 import HomeScreen from './pages/Home'
 import CalendarScreen from './pages/Calendar'
 import StatsScreen from './pages/Stats'
 import ProfileScreen from './pages/Profile'
 import AddExpenseSheet from './pages/AddExpense'
 import OnboardingFlow from './pages/Onboarding'
-import { Storage } from '@apps-in-toss/web-framework'
-
-const OB_KEY = 'haru_onboarding_done'
-
-async function getOnboarded(): Promise<boolean> {
-  try {
-    return (await Storage.getItem(OB_KEY)) === 'true'
-  } catch {
-    return localStorage.getItem(OB_KEY) === 'true'
-  }
-}
-
-async function setOnboardedDone(): Promise<void> {
-  try {
-    await Storage.setItem(OB_KEY, 'true')
-  } catch {
-    localStorage.setItem(OB_KEY, 'true')
-  }
-}
 
 type TabId = 'home' | 'calendar' | 'stats' | 'profile'
 
@@ -61,28 +45,87 @@ function StatusBar() {
 }
 
 export default function App() {
-  const [onboarded, setOnboarded] = useState<boolean | null>(null)
   const [screen, setScreen] = useState<TabId>('home')
   const [showAdd, setShowAdd] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+  const [petSheet, setPetSheet] = useState<false | null | Pet>(false) // false=closed, null=new, obj=edit
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [lastBackup, setLastBackup] = useState<string | null>(() => {
+    try { return localStorage.getItem('haru_last_backup') } catch { return null }
+  })
 
-  const { pet, expenses, budget, updatePet, updateBudget, addExpense, deleteExpense } = usePetStore()
+  const {
+    pets,
+    activePetId,
+    expenses,
+    recurring,
+    budget,
+    onboarded,
+    hydrated,
+    setActivePet,
+    addPet,
+    updatePet,
+    deletePet,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    addRecurring,
+    toggleRecurring,
+    deleteRecurring,
+    materializeRecurring,
+    updateBudget,
+    setOnboarded,
+    importData,
+    resetPet,
+  } = usePetStore()
 
+  const pet = pets.find(p => p.id === activePetId) || pets[0]
+
+  // Auto-register recurring expenses for the visible month / active pet.
   useEffect(() => {
-    getOnboarded().then(setOnboarded)
-  }, [])
+    if (!hydrated) return
+    materializeRecurring(month)
+  }, [month, activePetId, recurring, hydrated, materializeRecurring])
 
-  async function handleOnboardingComplete(info: { petName: string; species: string; photo: string | null }) {
-    if (info.petName && info.petName !== '내 아이') {
-      updatePet({ ...pet, name: info.petName, species: info.species, photo: info.photo ?? undefined })
-    } else if (info.species) {
-      updatePet({ ...pet, species: info.species })
-    }
-    await setOnboardedDone()
+  function handleOnboardingComplete(info: { petName: string; species: string; photo: string | null }) {
+    const patch: Partial<Pet> = {}
+    if (info.petName && info.petName !== '내 아이') patch.name = info.petName
+    if (info.species) patch.species = info.species
+    if (info.photo) patch.photo = info.photo
+    if (Object.keys(patch).length) updatePet(activePetId, patch)
     setOnboarded(true)
   }
 
-  if (onboarded === null) {
+  function handleExport() {
+    const data: BackupData = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      pets,
+      expenses,
+      recurring,
+      budget,
+    }
+    try {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `haru-backup-${month}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {}
+    const now = new Date().toISOString().slice(0, 10)
+    try { localStorage.setItem('haru_last_backup', now) } catch {}
+    setLastBackup(now)
+  }
+
+  function handleImport(data: Partial<BackupData>) {
+    importData(data)
+  }
+
+  if (!hydrated) {
     return <div style={{ width: '100%', height: '100%', background: '#FEF9F3' }} />
   }
 
@@ -99,33 +142,59 @@ export default function App() {
     setScreen(id)
   }
 
+  const petExpenses = expenses.filter(e => e.petId === activePetId)
+  const petRecurring = recurring.filter(r => r.petId === activePetId)
   const commonProps = {
-    expenses,
     month,
     onMonthChange: setMonth,
     onDeleteExpense: deleteExpense,
+    onEditExpense: setEditingExpense,
   }
+
+  const sheetOpen = showAdd || editingExpense
 
   return (
     <div style={{ width: '100%', height: '100%', background: '#FEF9F3', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
       <StatusBar />
       <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
         {screen === 'home' && (
-          <HomeScreen key="home" pet={pet} budget={budget} {...commonProps} />
+          <HomeScreen key={`home:${activePetId}`} pet={pet} pets={pets} activePetId={activePetId} budget={budget} expenses={petExpenses}
+            onSwitchPet={setActivePet} onOpenPetSheet={setPetSheet} {...commonProps} />
         )}
         {screen === 'calendar' && (
-          <CalendarScreen key="calendar" {...commonProps} />
+          <CalendarScreen key={`calendar:${activePetId}`} expenses={petExpenses} {...commonProps} />
         )}
         {screen === 'stats' && (
-          <StatsScreen key="stats" budget={budget} petName={pet.name} {...commonProps} />
+          <StatsScreen key={`stats:${activePetId}`} budget={budget} petName={pet.name} expenses={petExpenses} month={month} onMonthChange={setMonth} />
         )}
         {screen === 'profile' && (
-          <ProfileScreen key="profile" pet={pet} budget={budget} onUpdatePet={updatePet} onUpdateBudget={updateBudget} />
+          <ProfileScreen key={`profile:${activePetId}`} pet={pet} pets={pets} activePetId={activePetId} budget={budget}
+            recurring={petRecurring} allExpenses={expenses} lastBackup={lastBackup}
+            onSwitchPet={setActivePet} onOpenPetSheet={setPetSheet}
+            onUpdateBudget={updateBudget}
+            onAddRecurring={addRecurring} onToggleRecurring={toggleRecurring} onDeleteRecurring={deleteRecurring}
+            onExport={handleExport} onImport={handleImport} onResetPet={resetPet} />
         )}
       </div>
       <BottomNav current={screen} onChange={handleNav} />
-      {showAdd && (
-        <AddExpenseSheet onClose={() => setShowAdd(false)} onAdd={addExpense} />
+      {sheetOpen && (
+        <AddExpenseSheet
+          editExpense={editingExpense}
+          onClose={() => { setShowAdd(false); setEditingExpense(null) }}
+          onAdd={addExpense}
+          onUpdate={updateExpense} />
+      )}
+      {petSheet !== false && (
+        <PetEditSheet
+          pet={petSheet || null}
+          canDelete={pets.length > 1}
+          onClose={() => setPetSheet(false)}
+          onSave={(form) => {
+            if (form.id) updatePet(form.id, form)
+            else addPet(form)
+            setPetSheet(false)
+          }}
+          onDelete={(id) => { deletePet(id); setPetSheet(false) }} />
       )}
     </div>
   )

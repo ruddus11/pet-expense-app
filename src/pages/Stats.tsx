@@ -1,4 +1,4 @@
-import { SpiralRings, WashiTape, PawPrint, PaperFold, DonutChart, BudgetBar, CategoryBadge, MonthNav } from '../components/ui'
+import { SpiralRings, WashiTape, PawPrint, PaperFold, DonutChart, BudgetBar, CategoryBadge, MonthNav, LINED_PAPER_BG, MarginLine } from '../components/ui'
 import { CATEGORY_OPTIONS, filterByMonth, getTotal, getCatTotal, formatAmount, ymLabel, prevMonth } from '../types'
 import type { Expense, Budget } from '../types'
 
@@ -53,28 +53,28 @@ export default function StatsScreen({ expenses, budget, month, onMonthChange, pe
             <PawPrint size={80} color="#5B00CC" />
           </div>
           <div style={{ fontSize: 12, color: '#7A5C4A', fontWeight: 600, marginBottom: 6, letterSpacing: '0.02em' }}>{ymLabel(month)} 총 지출</div>
-          <div className="jua" style={{ fontSize: 36, color: '#2C1810', letterSpacing: '-0.03em', marginBottom: 6, lineHeight: 1 }}>{formatAmount(total)}</div>
+          <div className="jua" style={{ fontSize: 36, color: '#2C1810', letterSpacing: '-0.03em', marginBottom: prevTotal > 0 ? 6 : 14, lineHeight: 1 }}>{formatAmount(total)}</div>
           {prevTotal > 0 && (
             <div style={{ fontSize: 12, fontWeight: 700, color: diff > 0 ? '#FF4D90' : '#22C55E', marginBottom: 14 }}>
               {diff > 0 ? '▲ ' : '▼ '}{formatAmount(Math.abs(diff))} {diff > 0 ? '더 썼어요' : '절약했어요'}
             </div>
           )}
-          {!prevTotal && <div style={{ marginBottom: 14 }} />}
           <BudgetBar spent={total} budget={budget.total} />
         </div>
 
         {/* Donut + legend */}
         {total > 0 && (
-          <div style={{ background: '#FFFDF7', borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #F0E4D4', boxShadow: '1px 3px 10px rgba(0,0,0,0.07)', position: 'relative' }}>
+          <div style={{ background: LINED_PAPER_BG, borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #EBDCC6', boxShadow: '1px 3px 10px rgba(90,60,30,0.09)', position: 'relative', overflow: 'hidden' }}>
+            <MarginLine />
             <div style={{ position: 'absolute', top: -6, right: 20 }}>
               <WashiTape c1="#FFE0A0" c2="#FFF0C0" width={48} angle={1.5} />
             </div>
-            <div className="jua" style={{ fontSize: 14, color: '#2C1810', marginBottom: 14 }}>카테고리 비율</div>
+            <div className="jua" style={{ fontSize: 14, color: '#2C1810', marginBottom: 14, position: 'relative' }}>카테고리 비율</div>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
               <DonutChart expenses={monthExp} size={160} strokeWidth={22} />
             </div>
-            <div style={{ height: 1, background: '#F0E4D4', marginBottom: 12 }} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            <div style={{ height: 0, borderTop: '1.5px dashed #E2D2BA', marginBottom: 12, position: 'relative' }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11, position: 'relative' }}>
               {CATEGORY_OPTIONS.map(cat => {
                 const amt = getCatTotal(monthExp, cat.category)
                 if (!amt) return null
@@ -108,11 +108,12 @@ export default function StatsScreen({ expenses, budget, month, onMonthChange, pe
 
         {/* Monthly comparison */}
         {(total > 0 || prevTotal > 0) && (
-          <div style={{ background: '#FFFDF7', borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #F0E4D4', boxShadow: '1px 3px 10px rgba(0,0,0,0.07)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ background: LINED_PAPER_BG, borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #EBDCC6', boxShadow: '1px 3px 10px rgba(90,60,30,0.09)', position: 'relative', overflow: 'hidden' }}>
+            <MarginLine />
             <div style={{ position: 'absolute', top: -6, right: 16 }}>
               <WashiTape c1="#FFB3C6" c2="#FFCAD5" width={52} angle={1.5} />
             </div>
-            <div className="jua" style={{ fontSize: 14, color: '#2C1810', marginBottom: 14 }}>월별 비교</div>
+            <div className="jua" style={{ fontSize: 14, color: '#2C1810', marginBottom: 14, position: 'relative' }}>월별 비교</div>
             {[prevM, month].map((m, idx) => {
               const exps = filterByMonth(expenses, m)
               const t = getTotal(exps)

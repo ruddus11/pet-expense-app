@@ -8,9 +8,10 @@ interface Props {
   month: string
   onMonthChange: (m: string) => void
   onDeleteExpense: (id: string) => void
+  onEditExpense: (e: Expense) => void
 }
 
-export default function CalendarScreen({ expenses, month, onMonthChange, onDeleteExpense }: Props) {
+export default function CalendarScreen({ expenses, month, onMonthChange, onDeleteExpense, onEditExpense }: Props) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [filterCat, setFilterCat] = useState<string | null>(null)
@@ -103,6 +104,9 @@ export default function CalendarScreen({ expenses, month, onMonthChange, onDelet
                       const cat = CATEGORY_OPTIONS.find(c => c.category === e.category)
                       return <div key={idx} style={{ width: 4, height: 4, borderRadius: '50%', background: isSel ? 'rgba(255,255,255,0.8)' : (cat ? cat.color : '#9333EA') }} />
                     })}
+                    {hasExp && dayExps.length > 3 && (
+                      <span style={{ fontSize: 7, fontWeight: 700, color: isSel ? 'rgba(255,255,255,0.85)' : '#7A5C4A', marginLeft: 1, lineHeight: 1 }}>+{dayExps.length - 3}</span>
+                    )}
                   </div>
                 </div>
               )
@@ -142,7 +146,7 @@ export default function CalendarScreen({ expenses, month, onMonthChange, onDelet
           )}
           {listExp.length > 0 ? (
             <div style={{ background: '#FFFDF7', borderRadius: 14, overflow: 'hidden', border: '1px solid #F0E4D4', boxShadow: '1px 3px 8px rgba(0,0,0,0.06)' }}>
-              {listExp.map(e => <ExpenseItem key={e.id} expense={e} onDelete={onDeleteExpense} />)}
+              {listExp.map(e => <ExpenseItem key={e.id} expense={e} onDelete={onDeleteExpense} onEdit={onEditExpense} />)}
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '32px 0', color: '#C0A888', fontSize: 13 }}>

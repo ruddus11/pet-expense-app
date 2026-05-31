@@ -1,41 +1,48 @@
-import { useState, useRef } from 'react'
-import { SpiralRings, WashiTape, PaperFold, CategoryBadge } from '../components/ui'
-import { CATEGORY_OPTIONS, formatAmount, getAge } from '../types'
-import type { Pet, Budget } from '../types'
+import { useState } from 'react'
+import { SpiralRings, WashiTape, MarginLine, LINED_PAPER_BG, CategoryBadge } from '../components/ui'
+import { PetManager } from '../components/Pets'
+import { RecurringManager, RecurringEditSheet } from '../components/Recurring'
+import { BackupSection } from '../components/Backup'
+import { CATEGORY_OPTIONS, formatAmount } from '../types'
+import type { Pet, Budget, Recurring, Expense } from '../types'
+import type { BackupData } from '../store/usePetStore'
 
 interface Props {
   pet: Pet
+  pets: Pet[]
+  activePetId: string
   budget: Budget
-  onUpdatePet: (pet: Pet) => void
+  recurring: Recurring[]
+  allExpenses: Expense[]
+  lastBackup: string | null
+  onSwitchPet: (id: string) => void
+  onOpenPetSheet: (v: false | null | Pet) => void
   onUpdateBudget: (budget: Budget) => void
+  onAddRecurring: (r: Pick<Recurring, 'category' | 'amount' | 'day' | 'memo'>) => void
+  onToggleRecurring: (id: string) => void
+  onDeleteRecurring: (id: string) => void
+  onExport: () => void
+  onImport: (data: Partial<BackupData>) => void
+  onResetPet: () => void
 }
 
-export default function ProfileScreen({ pet, budget, onUpdatePet, onUpdateBudget }: Props) {
-  const [editPet, setEditPet] = useState(false)
+export default function ProfileScreen({ pets, activePetId, budget, recurring, allExpenses, lastBackup, onSwitchPet, onOpenPetSheet, onUpdateBudget, onAddRecurring, onToggleRecurring, onDeleteRecurring, onExport, onImport, onResetPet }: Props) {
+  const [showSettings, setShowSettings] = useState(false)
   const [editBudget, setEditBudget] = useState(false)
-  const [petForm, setPetForm] = useState(pet)
   const [budgetForm, setBudgetForm] = useState(budget)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const age = getAge(pet.birthday)
+  const [recSheet, setRecSheet] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
 
-  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = (ev) => {
-      const photo = ev.target?.result as string
-      const updated = { ...petForm, photo }
-      setPetForm(updated)
-      onUpdatePet(updated)
-    }
-    reader.readAsDataURL(file)
+  function saveBudget() {
+    const sum = CATEGORY_OPTIONS.reduce((acc, c) => acc + (parseInt(String(budgetForm[c.category]), 10) || 0), 0)
+    onUpdateBudget({ ...budgetForm, total: sum || budgetForm.total })
+    setEditBudget(false)
   }
 
-  function savePet() { onUpdatePet(petForm); setEditPet(false) }
-  function saveBudget() {
-    const s = CATEGORY_OPTIONS.reduce((acc, c) => acc + (parseInt(String(budgetForm[c.category] ?? 0), 10) || 0), 0)
-    onUpdateBudget({ ...budgetForm, total: s || budgetForm.total })
+  function closeSettings() {
+    setShowSettings(false)
     setEditBudget(false)
+    setConfirmReset(false)
   }
 
   return (
@@ -43,149 +50,155 @@ export default function ProfileScreen({ pet, budget, onUpdatePet, onUpdateBudget
 
       <div style={{ background: '#FFFDF7', borderBottom: '2px solid #F0E4D4', flexShrink: 0 }}>
         <SpiralRings />
-        <div style={{ padding: '10px 20px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ width: 4, height: 18, background: '#FF6B4A', borderRadius: 2 }} />
-          <span className="jua" style={{ fontSize: 16, color: '#2C1810' }}>프로필 · 설정</span>
+        <div style={{ padding: '10px 20px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ width: 4, height: 18, background: '#FF6B4A', borderRadius: 2 }} />
+            <span className="jua" style={{ fontSize: 16, color: '#2C1810' }}>프로필</span>
+          </div>
+          <button onClick={() => setShowSettings(true)} aria-label="설정"
+            style={{ width: 34, height: 34, borderRadius: '50%', background: '#F5F0FF', border: '1.5px solid #E8DCF5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#9333EA">
+              <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+            </svg>
+          </button>
         </div>
       </div>
 
       <div className="scroll-area" style={{ flex: 1, overflowY: 'auto', padding: '14px 16px 20px' }}>
+        {/* Profile content: pets */}
+        <PetManager pets={pets} activePetId={activePetId} onSwitch={onSwitchPet}
+          onAddPet={() => onOpenPetSheet(null)} onEditPet={(p) => onOpenPetSheet(p)} />
 
-        {/* Pet profile sticky */}
-        <div style={{ position: 'relative', background: '#FFE8F4', borderRadius: 16, padding: 18, marginBottom: 14, boxShadow: '2px 4px 10px rgba(0,0,0,0.1)', border: '1px solid #FFB8D8', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: -6, left: 20 }}>
-            <WashiTape c1="#FFB3C6" c2="#FFCAD5" width={60} angle={-1.5} />
-          </div>
-          <PaperFold bg="#FFE8F4" />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>반려동물 정보</span>
-            <button onClick={() => editPet ? savePet() : setEditPet(true)}
-              style={{ background: editPet ? '#9333EA' : 'white', color: editPet ? 'white' : '#9333EA', border: '2px solid #9333EA', borderRadius: 20, padding: '4px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {editPet ? '저장' : '편집'}
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: editPet ? 16 : 0 }}>
-            {/* Avatar — tap to change photo */}
-            <div style={{ position: 'relative', flexShrink: 0 }} onClick={() => fileInputRef.current?.click()}>
-              <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'linear-gradient(135deg, #E879F9, #9333EA)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(147,51,234,0.3), 0 0 0 3px white, 0 0 0 5px #FFB8D8', cursor: 'pointer' }}>
-                {pet.photo
-                  ? <img src={pet.photo} alt={pet.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <span className="jua" style={{ fontSize: 24, color: 'white' }}>{pet.name?.[0] ?? '🐾'}</span>
-                }
-              </div>
-              <div style={{ position: 'absolute', bottom: -2, right: -2, width: 20, height: 20, borderRadius: '50%', background: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.2)', border: '2px solid white' }}>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-              </div>
-              <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
-            </div>
-            <div>
-              <div className="jua" style={{ fontSize: 20, color: '#2C1810' }}>{pet.name}</div>
-              <div style={{ fontSize: 13, color: '#7A5C4A', marginTop: 2 }}>{pet.breed} · {pet.gender}</div>
-              <div style={{ fontSize: 12, color: '#C0A888', marginTop: 2 }}>{age} · {pet.birthday}</div>
-            </div>
-          </div>
-          {editPet && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {([{ key: 'name', label: '이름', type: 'text' }, { key: 'species', label: '종류', type: 'text' }, { key: 'breed', label: '품종', type: 'text' }, { key: 'birthday', label: '생일', type: 'date' }] as const).map(f => (
-                <div key={f.key}>
-                  <div style={{ fontSize: 11, color: '#C0A888', marginBottom: 4, fontWeight: 600 }}>{f.label}</div>
-                  <input type={f.type} value={petForm[f.key]}
-                    onChange={e => setPetForm({ ...petForm, [f.key]: e.target.value })}
-                    style={{ width: '100%', border: '1.5px solid #FFB8D8', borderRadius: 11, padding: '9px 13px', fontSize: 14, fontFamily: 'inherit', color: '#2C1810', outline: 'none', boxSizing: 'border-box', background: 'white' }} />
-                </div>
-              ))}
-              <div>
-                <div style={{ fontSize: 11, color: '#C0A888', marginBottom: 6, fontWeight: 600 }}>성별</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  {['남아', '여아'].map(g => {
-                    const sel = petForm.gender === g
-                    return (
-                      <button key={g} onClick={() => setPetForm({ ...petForm, gender: g })}
-                        style={{ flex: 1, padding: 9, borderRadius: 11, border: '1.5px solid', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, borderColor: sel ? '#9333EA' : '#FFB8D8', background: sel ? '#F3E8FF' : 'white', color: sel ? '#9333EA' : '#7A5C4A' }}>
-                        {g}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Budget settings */}
-        <div style={{ background: '#FFFDF7', borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #F0E4D4', boxShadow: '1px 3px 10px rgba(0,0,0,0.07)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: -6, right: 22 }}>
-            <WashiTape c1="#B8FFDA" c2="#D0FFE8" width={52} angle={1} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>월 예산 설정</span>
-            <button onClick={() => editBudget ? saveBudget() : setEditBudget(true)}
-              style={{ background: editBudget ? '#9333EA' : 'white', color: editBudget ? 'white' : '#9333EA', border: '2px solid #9333EA', borderRadius: 20, padding: '4px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {editBudget ? '저장' : '편집'}
-            </button>
-          </div>
-          {!editBudget ? (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 12, marginBottom: 12, borderBottom: '1px dashed #F0E4D4' }}>
-                <span style={{ fontSize: 13, color: '#7A5C4A' }}>총 월 예산</span>
-                <span className="jua" style={{ fontSize: 18, color: '#2C1810' }}>{formatAmount(budget.total)}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-                {CATEGORY_OPTIONS.map(cat => {
-                  const amt = budget[cat.category] || 0
-                  const p = budget.total > 0 ? amt / budget.total : 0
-                  return (
-                    <div key={cat.category} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <CategoryBadge catId={cat.category} size={30} />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                          <span style={{ fontSize: 12, color: '#7A5C4A' }}>{cat.name}</span>
-                          <span className="jua" style={{ fontSize: 12, color: '#2C1810' }}>{formatAmount(amt)}</span>
-                        </div>
-                        <div style={{ height: 3, background: '#F0E4D4', borderRadius: 99 }}>
-                          <div style={{ height: '100%', width: `${p * 100}%`, background: cat.color, borderRadius: 99 }} />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {CATEGORY_OPTIONS.map(cat => (
-                <div key={cat.category} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <CategoryBadge catId={cat.category} size={30} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 11, color: '#C0A888', marginBottom: 4 }}>{cat.name}</div>
-                    <input
-                      type="number"
-                      value={budgetForm[cat.category] || ''}
-                      placeholder="0"
-                      onChange={e => setBudgetForm({ ...budgetForm, [cat.category]: parseInt(e.target.value, 10) || 0 })}
-                      style={{ width: '100%', border: '1.5px solid #F0E4D4', borderRadius: 10, padding: '8px 12px', fontSize: 14, fontFamily: 'inherit', color: '#2C1810', outline: 'none', boxSizing: 'border-box' }} />
-                  </div>
-                </div>
-              ))}
-              <div style={{ paddingTop: 8, borderTop: '1px dashed #F0E4D4', fontSize: 12, color: '#9333EA', textAlign: 'right', fontWeight: 700 }}>
-                합계: {formatAmount(CATEGORY_OPTIONS.reduce((s, c) => s + (parseInt(String(budgetForm[c.category] ?? 0), 10) || 0), 0))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* App info */}
-        <div style={{ background: '#FFF3C4', borderRadius: 14, padding: '14px 16px', border: '1px solid #FFD970', boxShadow: '1px 2px 6px rgba(0,0,0,0.07)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>하루</span>
-            <span style={{ fontSize: 11, color: '#C0A888' }}>v1.0.0</span>
-          </div>
-          <div style={{ fontSize: 12, color: '#8B6200', marginTop: 4 }}>반려동물과 함께하는 똑똑한 지출 기록</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4, color: '#C0A888', fontSize: 12 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="#C0A888"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+          오른쪽 위 점 3개에서 설정을 열 수 있어요
         </div>
       </div>
+
+      {/* Settings sheet (hidden behind the 3-dot button) */}
+      {showSettings && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 200, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+          <div onClick={closeSettings} style={{ position: 'absolute', inset: 0, background: 'rgba(44,24,16,0.45)', backdropFilter: 'blur(3px)' }} />
+          <div className="scroll-area" style={{ position: 'relative', background: '#FEF9F3', borderRadius: '26px 26px 0 0', paddingBottom: 30, zIndex: 1, animation: 'slideUp 0.3s cubic-bezier(0.34,1.1,0.64,1)', maxHeight: '92%', overflowY: 'auto', borderTop: '3px solid #F0E4D4' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 10, paddingBottom: 6, position: 'relative' }}>
+              <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)' }}>
+                <WashiTape c1="#C8B8FF" c2="#DDD0FF" width={80} angle={0} />
+              </div>
+              <div style={{ width: 36, height: 4, borderRadius: 99, background: '#F0E4D4', position: 'relative', zIndex: 1, marginTop: 4 }} />
+            </div>
+
+            <div style={{ padding: '6px 16px 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, padding: '0 4px' }}>
+                <span className="jua" style={{ fontSize: 17, color: '#2C1810' }}>설정</span>
+                <button onClick={closeSettings} style={{ width: 30, height: 30, borderRadius: '50%', background: '#F0E8D8', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7A5C4A" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                </button>
+              </div>
+
+              {/* Budget settings */}
+              <div style={{ background: LINED_PAPER_BG, borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #EBDCC6', boxShadow: '1px 3px 10px rgba(90,60,30,0.09)', position: 'relative', overflow: 'hidden' }}>
+                <MarginLine />
+                <div style={{ position: 'absolute', top: -6, right: 22 }}>
+                  <WashiTape c1="#B8FFDA" c2="#D0FFE8" width={52} angle={1} />
+                </div>
+                <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                  <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>월 예산 설정</span>
+                  <button onClick={() => editBudget ? saveBudget() : (setBudgetForm(budget), setEditBudget(true))}
+                    style={{ background: editBudget ? '#9333EA' : 'white', color: editBudget ? 'white' : '#9333EA', border: '2px solid #9333EA', borderRadius: 20, padding: '4px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {editBudget ? '저장' : '편집'}
+                  </button>
+                </div>
+                {!editBudget ? (
+                  <div style={{ position: 'relative' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 12, marginBottom: 12, borderBottom: '1px dashed #F0E4D4' }}>
+                      <span style={{ fontSize: 13, color: '#7A5C4A' }}>총 월 예산</span>
+                      <span className="jua" style={{ fontSize: 18, color: '#2C1810' }}>{formatAmount(budget.total)}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+                      {CATEGORY_OPTIONS.map(cat => {
+                        const amt = budget[cat.category] || 0
+                        const p = budget.total > 0 ? amt / budget.total : 0
+                        return (
+                          <div key={cat.category} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <CategoryBadge catId={cat.category} size={30} />
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                                <span style={{ fontSize: 12, color: '#7A5C4A' }}>{cat.name}</span>
+                                <span className="jua" style={{ fontSize: 12, color: '#2C1810' }}>{formatAmount(amt)}</span>
+                              </div>
+                              <div style={{ height: 3, background: '#F0E4D4', borderRadius: 99 }}>
+                                <div style={{ height: '100%', width: `${p * 100}%`, background: cat.color, borderRadius: 99 }} />
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {CATEGORY_OPTIONS.map(cat => (
+                      <div key={cat.category} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <CategoryBadge catId={cat.category} size={30} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 11, color: '#C0A888', marginBottom: 4 }}>{cat.name}</div>
+                          <input type="number" value={budgetForm[cat.category] || ''} placeholder="0"
+                            onChange={e => setBudgetForm({ ...budgetForm, [cat.category]: parseInt(e.target.value, 10) || 0 })}
+                            style={{ width: '100%', border: '1.5px solid #F0E4D4', borderRadius: 10, padding: '8px 12px', fontSize: 14, fontFamily: 'inherit', color: '#2C1810', outline: 'none', boxSizing: 'border-box' }} />
+                        </div>
+                      </div>
+                    ))}
+                    <div style={{ paddingTop: 8, borderTop: '1px dashed #F0E4D4', fontSize: 12, color: '#9333EA', textAlign: 'right', fontWeight: 700 }}>
+                      합계: {formatAmount(CATEGORY_OPTIONS.reduce((s, c) => s + (parseInt(String(budgetForm[c.category]), 10) || 0), 0))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Recurring */}
+              <RecurringManager recurring={recurring} onToggle={onToggleRecurring} onDelete={onDeleteRecurring} onAdd={() => setRecSheet(true)} />
+
+              {/* Backup */}
+              <BackupSection lastBackup={lastBackup} onExport={onExport} onImport={onImport} petCount={pets.length} expenseCount={allExpenses.length} />
+
+              {/* Reset */}
+              <div style={{ background: '#FFFDF7', borderRadius: 16, padding: 16, marginBottom: 14, border: '1px solid #F0E4D4', boxShadow: '1px 3px 10px rgba(0,0,0,0.07)' }}>
+                <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>처음부터 다시 시작</span>
+                <div style={{ fontSize: 12, color: '#7A5C4A', marginTop: 6, lineHeight: 1.6, wordBreak: 'keep-all' }}>
+                  반려동물 정보를 초기화하고 온보딩부터 다시 시작해요.
+                </div>
+                {!confirmReset ? (
+                  <button onClick={() => setConfirmReset(true)}
+                    style={{ marginTop: 12, width: '100%', padding: 11, borderRadius: 12, border: '1.5px solid #FFB8D8', background: 'white', color: '#FF4D90', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    프로필 초기화
+                  </button>
+                ) : (
+                  <div style={{ marginTop: 12, background: '#FFF0F5', borderRadius: 12, padding: 12, border: '1px solid #FFB8D8' }}>
+                    <div style={{ fontSize: 12, color: '#FF4D90', fontWeight: 700, marginBottom: 10, textAlign: 'center' }}>정말 초기화할까요? 되돌릴 수 없어요.</div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setConfirmReset(false)}
+                        style={{ flex: 1, padding: 10, borderRadius: 11, border: '1.5px solid #E8DCF5', background: 'white', color: '#7A5C4A', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>취소</button>
+                      <button onClick={() => { setConfirmReset(false); onResetPet() }}
+                        style={{ flex: 1, padding: 10, borderRadius: 11, border: 'none', background: '#FF4D90', color: 'white', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>초기화</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* App info */}
+              <div style={{ background: '#FFF3C4', borderRadius: 14, padding: '14px 16px', border: '1px solid #FFD970', boxShadow: '1px 2px 6px rgba(0,0,0,0.07)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="jua" style={{ fontSize: 14, color: '#2C1810' }}>하루 가계부</span>
+                  <span style={{ fontSize: 11, color: '#C0A888' }}>v1.1.0</span>
+                </div>
+                <div style={{ fontSize: 12, color: '#8B6200', marginTop: 4 }}>반려동물과 함께하는 똑똑한 지출 기록</div>
+              </div>
+            </div>
+          </div>
+
+          {recSheet && <RecurringEditSheet onClose={() => setRecSheet(false)} onSave={onAddRecurring} />}
+        </div>
+      )}
     </div>
   )
 }

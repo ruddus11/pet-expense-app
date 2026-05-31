@@ -1,17 +1,23 @@
-import { SpiralRings, WashiTape, PawPrint, PaperFold, DonutChart, BudgetBar, CategoryMiniCard, ExpenseItem, MonthNav } from '../components/ui'
+import { SpiralRings, WashiTape, PawPrint, PaperFold, DonutChart, BudgetBar, CategoryMiniCard, ExpenseItem, MonthNav, LINED_PAPER_BG, MarginLine } from '../components/ui'
+import { PetSwitcher } from '../components/Pets'
 import { CATEGORY_OPTIONS, filterByMonth, getTotal, getCatTotal, formatAmount, ymLabel } from '../types'
 import type { Expense, Pet, Budget } from '../types'
 
 interface Props {
   expenses: Expense[]
   pet: Pet
+  pets: Pet[]
+  activePetId: string
   budget: Budget
   month: string
   onMonthChange: (m: string) => void
   onDeleteExpense: (id: string) => void
+  onEditExpense: (e: Expense) => void
+  onSwitchPet: (id: string) => void
+  onOpenPetSheet: (v: false | null | Pet) => void
 }
 
-export default function HomeScreen({ expenses, pet, budget, month, onMonthChange, onDeleteExpense }: Props) {
+export default function HomeScreen({ expenses, pet, pets, activePetId, budget, month, onMonthChange, onDeleteExpense, onEditExpense, onSwitchPet, onOpenPetSheet }: Props) {
   const monthExp = filterByMonth(expenses, month)
   const totalSpent = getTotal(monthExp)
   const over = totalSpent > budget.total
@@ -28,23 +34,10 @@ export default function HomeScreen({ expenses, pet, budget, month, onMonthChange
             <div style={{ position: 'absolute', top: 0, left: -4 }}>
               <WashiTape c1="#FFB3C6" c2="#FFCAD5" width={80} angle={-1.5} />
             </div>
-            <div className="jua" style={{ fontSize: 22, color: '#2C1810', letterSpacing: '-0.01em', lineHeight: 1.1, paddingTop: 4 }}>하루</div>
+            <div className="jua" style={{ fontSize: 22, color: '#2C1810', letterSpacing: '-0.01em', lineHeight: 1.1, paddingTop: 4 }}>하루 가계부</div>
             <div style={{ fontSize: 11, color: '#C0A888', marginTop: 3, letterSpacing: '0.02em' }}>반려동물의 모든 지출을 기록해요</div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-            <div style={{ position: 'relative' }}>
-              <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'linear-gradient(135deg, #E879F9, #9333EA)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 12px rgba(147,51,234,0.35), 0 0 0 3px #FEF9F3, 0 0 0 5px #F0E4D4' }}>
-                {pet.photo
-                  ? <img src={pet.photo} alt={pet.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <span className="jua" style={{ fontSize: 20, color: 'white' }}>{pet.name?.[0] ?? '🐾'}</span>
-                }
-              </div>
-              <div style={{ position: 'absolute', bottom: -2, right: -2, width: 18, height: 18, borderRadius: '50%', background: 'white', border: '1.5px solid #F0E4D4', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.1)' }}>
-                <PawPrint size={11} color="#E879F9" />
-              </div>
-            </div>
-            <span className="jua" style={{ fontSize: 12, color: '#2C1810' }}>{pet.name}</span>
-          </div>
+          <PetSwitcher pets={pets} activePetId={activePetId} onSwitch={onSwitchPet} onAddPet={() => onOpenPetSheet(null)} />
         </div>
         <div style={{ padding: '0 20px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ background: '#FFF3C4', borderRadius: 20, padding: '5px 14px', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px dashed #FFD970', boxShadow: '1px 1px 4px rgba(0,0,0,0.07)' }}>
@@ -87,11 +80,12 @@ export default function HomeScreen({ expenses, pet, budget, month, onMonthChange
 
         {/* Category section */}
         {totalSpent > 0 ? (
-          <div style={{ background: '#FFFDF7', borderRadius: 16, padding: 16, marginBottom: 14, boxShadow: '1px 3px 10px rgba(0,0,0,0.07)', border: '1px solid #F0E4D4', position: 'relative' }}>
+          <div style={{ background: LINED_PAPER_BG, borderRadius: 16, padding: 16, marginBottom: 14, boxShadow: '1px 3px 10px rgba(90,60,30,0.09)', border: '1px solid #EBDCC6', position: 'relative', overflow: 'hidden' }}>
+            <MarginLine />
             <div style={{ position: 'absolute', top: -6, right: 22 }}>
               <WashiTape c1="#B8FFDA" c2="#D0FFE8" width={50} angle={1} />
             </div>
-            <div className="jua" style={{ fontSize: 15, color: '#2C1810', marginBottom: 14 }}>카테고리별 지출</div>
+            <div className="jua" style={{ fontSize: 15, color: '#2C1810', marginBottom: 14, position: 'relative' }}>카테고리별 지출</div>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
               <DonutChart expenses={monthExp} size={130} strokeWidth={18} />
             </div>
@@ -129,7 +123,7 @@ export default function HomeScreen({ expenses, pet, budget, month, onMonthChange
             )}
           </div>
           {recent.length > 0 ? (
-            <div>{recent.map(e => <ExpenseItem key={e.id} expense={e} onDelete={onDeleteExpense} />)}</div>
+            <div>{recent.map(e => <ExpenseItem key={e.id} expense={e} onDelete={onDeleteExpense} onEdit={onEditExpense} />)}</div>
           ) : (
             <div style={{ padding: '24px 16px', textAlign: 'center', color: '#C0A888', fontSize: 13 }}>지출 내역이 없어요</div>
           )}

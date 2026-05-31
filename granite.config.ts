@@ -5,14 +5,14 @@ export default defineConfig({
   brand: {
     displayName: "하루",
     primaryColor: "#9333EA",
-    icon: "./public/haru-icon-1024.png",
+    icon: "https://static.toss.im/appsintoss/44741/d4a87d39-c213-43da-8d62-a3b9826d3cd5.png",
   },
   web: {
     host: "0.0.0.0",
     port: 5173,
     commands: {
-      dev: "vite",
-      build: "tsc -b && vite build",
+      dev: "npx vite",
+      build: "npx tsc -b && npx vite build",
     },
   },
   permissions: [],

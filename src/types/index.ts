@@ -24,6 +24,16 @@ export const CATEGORY_OPTIONS: {
   { category: 'training',  name: '훈련/교육',    color: '#06B6D4', bg: '#ECFEFF', iconType: 'training' },
 ]
 
+export const SPECIES_OPTIONS = ['고양이', '강아지', '토끼', '햄스터', '새', '기타'] as const
+
+export const PET_EMOJI: Record<string, string> = {
+  '고양이': '🐱', '강아지': '🐶', '토끼': '🐰', '햄스터': '🐹', '새': '🐦', '기타': '🐾',
+}
+
+export function petEmoji(species: string): string {
+  return PET_EMOJI[species] || '🐾'
+}
+
 export interface Pet {
   id: string
   name: string
@@ -41,6 +51,19 @@ export interface Expense {
   amount: number
   memo: string
   date: string
+  recurringId?: string
+  auto?: boolean
+  sample?: boolean
+}
+
+export interface Recurring {
+  id: string
+  petId: string
+  category: ExpenseCategory
+  amount: number
+  day: number
+  memo: string
+  active: boolean
 }
 
 export interface Budget {
@@ -105,4 +128,39 @@ export function getDaysInMonth(year: number, month: number): number {
 
 export function getFirstDay(year: number, month: number): number {
   return new Date(year, month, 1).getDay()
+}
+
+// ── Recurring helpers ─────────────────────────────────────────
+// Build the auto-registered expense objects for a given month that
+// don't yet exist (matched by recurringId within that month).
+export function buildRecurringExpenses(
+  recurring: Recurring[],
+  expenses: Expense[],
+  ym: string,
+  petId?: string
+): Expense[] {
+  const out: Expense[] = []
+  recurring.forEach(r => {
+    if (!r.active) return
+    if (petId != null && r.petId !== petId) return
+    const exists = expenses.some(e => e.recurringId === r.id && e.date.startsWith(ym))
+    if (exists) return
+    const dim = getDaysInMonth(parseInt(ym.slice(0, 4), 10), parseInt(ym.slice(5, 7), 10) - 1)
+    const day = Math.min(r.day, dim)
+    out.push({
+      id: `r${r.id}-${ym}`,
+      petId: r.petId,
+      category: r.category,
+      amount: r.amount,
+      date: `${ym}-${String(day).padStart(2, '0')}`,
+      memo: r.memo,
+      recurringId: r.id,
+      auto: true,
+    })
+  })
+  return out
+}
+
+export function recurringNextLabel(day: number): string {
+  return `매월 ${day}일`
 }

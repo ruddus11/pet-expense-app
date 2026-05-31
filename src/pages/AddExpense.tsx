@@ -6,13 +6,16 @@ import type { Expense, ExpenseCategory } from '../types'
 interface Props {
   onClose: () => void
   onAdd: (expense: Expense) => void
+  onUpdate?: (expense: Expense) => void
+  editExpense?: Expense | null
 }
 
-export default function AddExpenseSheet({ onClose, onAdd }: Props) {
-  const [selCat, setSelCat] = useState<ExpenseCategory | null>(null)
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
-  const [memo, setMemo] = useState('')
+export default function AddExpenseSheet({ onClose, onAdd, onUpdate, editExpense }: Props) {
+  const isEdit = !!editExpense
+  const [selCat, setSelCat] = useState<ExpenseCategory | null>(editExpense ? editExpense.category : null)
+  const [amount, setAmount] = useState(editExpense ? String(editExpense.amount) : '')
+  const [date, setDate] = useState(editExpense ? editExpense.date : new Date().toISOString().split('T')[0])
+  const [memo, setMemo] = useState(editExpense ? editExpense.memo : '')
 
   function handleKey(key: string) {
     if (key === 'back') { setAmount(p => p.slice(0, -1)); return }
@@ -32,7 +35,11 @@ export default function AddExpenseSheet({ onClose, onAdd }: Props) {
     const amt = parseInt(amount, 10)
     if (!selCat || !amt) return
     const cat = CATEGORY_OPTIONS.find(c => c.category === selCat)!
-    onAdd({ id: generateId(), petId: '1', category: selCat, amount: amt, date, memo: memo || cat.name })
+    if (isEdit && editExpense) {
+      onUpdate?.({ ...editExpense, category: selCat, amount: amt, date, memo: memo || cat.name })
+    } else {
+      onAdd({ id: generateId(), petId: '', category: selCat, amount: amt, date, memo: memo || cat.name })
+    }
     onClose()
   }
 
@@ -55,7 +62,7 @@ export default function AddExpenseSheet({ onClose, onAdd }: Props) {
 
         <div style={{ padding: '8px 20px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-            <span className="jua" style={{ fontSize: 17, color: '#2C1810' }}>지출 추가</span>
+            <span className="jua" style={{ fontSize: 17, color: '#2C1810' }}>{isEdit ? '지출 수정' : '지출 추가'}</span>
             <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: '50%', background: '#F0E8D8', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7A5C4A" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
@@ -132,7 +139,7 @@ export default function AddExpenseSheet({ onClose, onAdd }: Props) {
 
           <button onClick={handleAdd} disabled={!canSave}
             style={{ width: '100%', padding: 15, borderRadius: 14, border: 'none', background: canSave ? 'linear-gradient(135deg, #E879F9, #9333EA)' : '#F0E8D8', color: canSave ? 'white' : '#C0A888', fontSize: 16, fontWeight: 800, cursor: canSave ? 'pointer' : 'default', fontFamily: 'inherit', letterSpacing: '-0.01em', boxShadow: canSave ? '0 4px 16px rgba(147,51,234,0.4)' : 'none', transition: 'all 0.2s' }}>
-            <span className="jua">저장하기</span>
+            <span className="jua">{isEdit ? '수정 완료' : '저장하기'}</span>
           </button>
         </div>
       </div>
