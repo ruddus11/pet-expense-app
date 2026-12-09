@@ -23,3 +23,16 @@ npm-debug.log*
 
 # AppsInToss 빌드 아티팩트 (앱 ID 및 컴파일 번들 포함)
 *.ait
+
+# local AI tool config
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.codex/
+.gemini/
+.superpowers/
+.cursorrules
+.windsurfrules
+copilot-instructions.md
